@@ -17,13 +17,15 @@ The goal of this task is to create and manage thread pools inside WildFly and in
 = Requirements
 
 * Create and configure thread pools required by Artemis inside the `messaging-activemq` subsystem and inject them in Artemis components.
+* Leverage https://github.com/wildfly/wildfly-core/tree/master/threads[WildFly Core threads module] to create and manage thread pools
 * No performance regressions compared to the use of vanilla Artemis thread pools
 * Provide identical thread pool configurations compare to vanilla Artemis thread pools
 * Backwards compatibility with WildFly 11
+* Deprecates use of management attributes that relates to the thread pools (but they must remain functional).
 
 = Non-requirements
 
-TODO
+* It is not expected to handle legacy `messaging` subystem migration. If a legacy `messaging` subsystem with configured attributes that relates to thread pools is migrated to the current `messaging-activemq`, the migrate operation will use the corresponding attributes in the `messaging-activemq` subsystem and will *not* create thread pools.
 
 = Design details
 
@@ -117,21 +119,28 @@ There is a special case if `global-client-thread-pool-max-size` is configured to
 * threadFactory (groupName = "ActiveMQ-client-global-threads", daemon = true)
 ----
  
-TODO
-
 == Artemis Global Client Scheduled Thread Pool
 
-TODO
+By default Artemis configures its client scheduled thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-core-client/src/main/java/org/apache/activemq/artemis/api/core/client/ActiveMQClient.java#L228[ActiveMQClient#getGlobalScheduledThreadPool].
 
-= Configuration examples
+It uses a plain `ScheduledThreadPoolExecutor` with the parameters:
 
-TODO
+----
+* corePoolSize = 5
+* threadFactory (groupName = "ActiveMQ-client-global-scheduled-threads", daemon = true)
+----
+
+In WildFly's `messaging-activemq` subsystem, the `subsystem` resource provides the `global-client-scheduled-thread-pool-max-size` management attribute to configure the maximum size of this pool. It has no default value   so the default behaviour is to use the valued from Artemis (i.e. `5`)
 
 = Artemis requirements
 
 TODO
 
 = WildFly requirements
+
+TODO
+
+== Configuration Example
 
 TODO
 
