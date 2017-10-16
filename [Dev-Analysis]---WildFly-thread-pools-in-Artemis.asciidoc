@@ -44,7 +44,7 @@ Note that it is common usage to have Artemis clients running inside WildFly (e.g
 By default, Artemis uses different types of thread pools for all these cases. We will list them as well as the configuration provided by WildFly's `messaging-activemq` subsystem to modify the default configuration.
 For the first initial release of WildFly using injected thread pools, we propose to inject thread pools configured by WildFly that are *identical* to Artemis defaults. Based on that, we may then provide further improvements or recommendations depending on the use cases.
 
-== Artemis scheduled thread pool
+== Artemis server thread pool
 
 By default Artemis configures its server thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ActiveMQServerImpl.java#L2182[ActiveMQServerImpl#initializeExecutorServices] 
 
@@ -55,7 +55,7 @@ Default parameters are:
 * coreSize = 0
 * maximumPoolSize = 30
 * keepAlive = 60 seconds
-* threadFactory (groupName = "ActiveMQ-server-" + server.toString, dameon = false)
+* threadFactory (groupName = "ActiveMQ-server-" + server.toString(), dameon = false)
 ----
 
 In WildFly's `messaging-activemq` subsystem, the `server` resource provides the `thread-pool-max-size` management attribute to configure the maximum size of this pool  (which defaults to `30` like Artemis default).
@@ -154,7 +154,7 @@ The `messaging-activemq` subsystem will define new resources and attributes repr
 
 Before defining these resources, we will first define how they integrate in the existing messaging-activemq's `subystem` and `server` resource.
 
-== `subsystem` resource
+== Existing `subsystem` resource
 
 * A new management attribute named `global-client-thread-pool` is added to the `subsystem` resource.
 ** Its type is STRING
@@ -185,7 +185,7 @@ NOTE: These 2 new attributes of the `subsystem` corresponds to the name of child
 When the `subsystem` resource is added, in its runtime step, we find the thread pool and scheduled thread pools based on the names of the attributes and inject them in Artemis by calling `ActiveMQClient.injectPools`.
 This step will occur before any Artemis client or server is started. 
 
-== `server` resource
+== Existing `server` resource
 
 * A new management attribute named `thread-pool` is added to the `server` resource.
 ** Its type is STRING
@@ -216,9 +216,63 @@ This step will occur before any Artemis client or server is started.
 ** It is deprecated
 ** It is flagged as an alternative to the new `scheduled-thread-pool` attribute
 
-== Configuration Example
+== New `thread-factory` resource
 
-TODO
+This resource can be used to create and configure a `java.util.concurrentThreadFactory`.
+
+* It is a child of the `subsystem` resource
+* Its resource definition is provided by WildFly Core https://github.com/wildfly/wildfly-core/blob/master/threads/src/main/java/org/jboss/as/threads/ThreadFactoryResourceDefinition.java[ThreadFactoryResourceDefinition].
+* It defines 3 attributes:
+** `group-name`
+** `thread-name-pattern`
+** `priority`
+
+NOTE: Using this `thread-factory`, it is not be possible to generate dynamic group name corresponding to the Artemis server threads (that uses the groupName `"ActiveMQ-server-" + server.toString`). In practice, this is not an issue. If the user needs to distinguish between the threads of different ActiveMQ servers inside the same WildFly instance, he just has to use 2 different `thread-factory` resources (with different `group-name` attributes)
+
+Artemis has a specialized implementation of ThreadFactory named https://github.com/apache/activemq-artemis/blob/master/artemis-commons/src/main/java/org/apache/activemq/artemis/utils/ActiveMQThreadFactory.java[ActiveMQThreadFactory] that prepends a `threadCount` counter to the name of the thread. Using the `thread-factory` resource, we will lose this special naming behaviour.
+
+== Configuration Examples
+
+* Define a thread factory for the server thread pool:
+
+[source,xml]
+----
+<thread-factory name="server-thread-factory"
+                group-name="ActiveMQ-server"  />
+----
+
+* Define a thread factory for the server scheduled thread pool:
+
+[source,xml]
+----
+<thread-factory name="server-scheduled-thread-factory"
+                group-name="ActiveMQ-scheduled-threads"  />
+----
+
+* Define a thread factory for the server I/O thread pool:
+
+[source,xml]
+----
+<thread-factory name="server-io-thread-factory"
+                group-name="ActiveMQ-IO-server"  />
+----
+
+* Define a thread factory for the global client thread pool:
+
+[source,xml]
+----
+<thread-factory name="global-client-thread-factory"
+                group-name="ActiveMQ-client-global-threads" />
+----
+
+* Define a thread factory for the global client scheduled thread pool:
+
+[source,xml]
+----
+<thread-factory name="global-client-scheduled-thread-factory"
+                group-name="ActiveMQ-client-global-scheduled-threads" />
+----
+
 
 = Work decomposition
 
