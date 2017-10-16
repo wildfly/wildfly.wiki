@@ -1,0 +1,101 @@
+= User Story
+
+Use WildFly thread pools in Artemis so that any threads used by Artemis can be managed by WildFly.
+
+Currently, Artemis uses its own thread pools to perform its various tasks. The `messaging-activemq` subsystem provides some attributes to configure these pools in a broad fashion.
+However these pools are not integrated to WildFly managed resources and thus can not be administrate and fine-tune for performance depending on the messaging use cases.
+
+The goal of this task is to create and manage thread pools inside WildFly and inject them in Artemis for any of this thread tasks (including server runtime and client runtime running inside the server).
+
+= Issue metadata
+
+* WFLY issue: https://issues.jboss.org/browse/WFLY-5838
+* Related issues: N/A
+* Dev Contacts: Jeff Mesnil
+* Affected projects or components: messaging-activemq subsystem, Artemis
+
+= Requirements
+
+* Create and configure thread pools required by Artemis inside the `messaging-activemq` subsystem and inject them in Artemis components.
+* No performance regressions compared to the use of vanilla Artemis thread pools
+* Backwards compatibility with WildFly 11
+
+= Non-requirements
+
+= Design details
+
+Artemis requires several thread pools:
+
+* server scheduled thread pool - used on the server side for scheduled tasks (e.g. message expiry)
+* server "regular" thread pool - used on the server side for any thread tasks (other than journal I/O)
+* server I/O thread pool - used on the server side for any journal-related task (both file-based and JDBC journals)
+* client scheduled thread pool - used on the client side for scheduled tasks (e.g. network health checks)
+* client "regular" thread pool - used on the client side for any thread tasks
+
+Note that it is common usage to have Artemis clients running inside WildFly (e.g. deployments using JMS, Message-driven Beans).
+
+By default, Artemis uses different types of thread pools for all these cases. We will list them as well as the configuration provided by WildFly's `messaging-activemq` subsystem to modify the default configuration.
+For the first initial release of WildFly using injected thread pools, we propose to inject thread pools configured by WildFly that are *identical* to Artemis defaults. Based on that, we may then provide further improvements or recommendations depending on the use cases.
+
+== Artemis scheduled thread pool
+
+By default Artemis will configure its server thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ActiveMQServerImpl.java#L2182[ActiveMQServerImpl#initializeExecutorServices] 
+
+It uses an https://github.com/apache/activemq-artemis/blob/master/artemis-commons/src/main/java/org/apache/activemq/artemis/utils/ActiveMQThreadPoolExecutor.java[ActiveMQThreadPoolExecutor] which is a specialized `ThreadPoolExecutor` that queues tasks if the maximum size is reached instead of rejecting them.
+Default parameters are:
+
+----
+* coreSize = 0
+* maxSize = 30
+* keep = 60 seconds
+* thread factory (using the  "ActiveMQ-server-" + server.toString prefix)
+----
+
+In WildFly's `messaging-activemq` subsystem, the `server` resource provides the `thread-pool-max-size` management attribute to configure the maximum size of this pool  (which defaults to `30` like Artemis default) .
+There is a special case if thread-pool-max-size is configured to `-1` (meaning no upper limit). In that case, Artemis uses a regular `ThreadPoolExecutor` with:
+
+----
+* coreSize = 0
+* maxSize = Integer.MAX_VALUE
+* keep = 60 seconds
+* blocking queue = SynchronousQueue
+----
+____
+NOTE It is not advised to configure unbounded queue thread pool in WildFly and we may prevent such a configuration altogether
+____
+
+== Artemis Server Scheduled Thread Pool
+
+TODO
+
+== Artemis Server I/O Thread Pool
+
+TODO
+
+== Artemis Global Client Thread Pool
+
+TODO
+
+== Artemis Global Client Scheduled Thread Pool
+
+TODO
+
+= Configuration examples
+
+TODO
+
+= Artemis requirements
+
+TODO
+
+= WildFly requirements
+
+TODO
+
+= Work decomposition
+
+TODO
+
+= QE
+
+
