@@ -68,9 +68,9 @@ There is a special case if thread-pool-max-size is configured to `-1` (meaning n
 * workQueue = new SynchronousQueue<Runnable>()
 * threadFactory (groupName = "ActiveMQ-server-" + server.toString, daemon = false)
 ----
-____
-NOTE It is not advised to configure unbounded queue thread pool in WildFly and we may prevent such a configuration altogether
-____
+
+NOTE: It is not advised to configure unbounded queue thread pool in WildFly and we may prevent such a configuration altogether
+
 
 == Artemis Server Scheduled Thread Pool
 
@@ -180,9 +180,7 @@ Before defining these resources, we will first define how they integrate in the 
 ** It is deprecated
 ** It is flagged as an alternative to the new `global-client-scheduled-thread-pool` attribute
 
-____
 NOTE: These 2 new attributes of the `subsystem` corresponds to the name of children resources. It implies that a subsystem resource with these attributes set can only be added in a batch with the corresponding children resources also added. If that is considered forbidden, these 2 attributes will have to move to a new children resource (e.g. named `global-client`) that can be added after the thread pool resources.
-____
 
 When the `subsystem` resource is added, in its runtime step, we find the thread pool and scheduled thread pools based on the names of the attributes and inject them in Artemis by calling `ActiveMQClient.injectPools`.
 This step will occur before any Artemis client or server is started. 
