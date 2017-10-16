@@ -19,9 +19,10 @@ The goal of this task is to create and manage thread pools inside WildFly and in
 * Create and configure thread pools required by Artemis inside the `messaging-activemq` subsystem and inject them in Artemis components.
 * Leverage https://github.com/wildfly/wildfly-core/tree/master/threads[WildFly Core threads module] to create and manage thread pools
 * No performance regressions compared to the use of vanilla Artemis thread pools
-* Provide identical thread pool configurations compare to vanilla Artemis thread pools
+* Provide equivalent thread pool configurations compared to vanilla Artemis thread pools
 * Backwards compatibility with WildFly 11
-* Deprecates use of management attributes that relates to the thread pools (but they must remain functional).
+* Subsystem transformation
+* Deprecate use of management attributes that relates to the thread pools (but they must remain functional).
 
 = Non-requirements
 
@@ -233,6 +234,17 @@ WARNING: The `thread-factory` resource can not be configured to create daemon th
 
 Artemis has a specialized implementation of ThreadFactory named https://github.com/apache/activemq-artemis/blob/master/artemis-commons/src/main/java/org/apache/activemq/artemis/utils/ActiveMQThreadFactory.java[ActiveMQThreadFactory] that prepends a `threadCount` counter to the name of the thread. Using the `thread-factory` resource, we will lose this special naming behaviour.
 
+== New `scheduled-thread-pool` resource
+
+This resource can be used to create and configure a `java.util.concurrent.ScheduledExecutorService`.
+
+* It is a child of the `subsystem` resource.
+* Its resource definition is provided by WildFly Core https://github.com/wildfly/wildfly-core/blob/master/threads/src/main/java/org/jboss/as/threads/ScheduledThreadPoolResourceDefinition.java[ScheduledThreadPoolResourceDefinition].
+* It defines 3 attributes:
+** `max-threads`
+** `keepalive-time`
+** `thread-factory`
+
 == Configuration Examples
 
 * Define a thread factory for the server thread pool:
@@ -275,6 +287,23 @@ Artemis has a specialized implementation of ThreadFactory named https://github.c
                 group-name="ActiveMQ-client-global-scheduled-threads" />
 ----
 
+* Define a scheduled-thread-pool for the server scheduled thread pool:
+
+[source,xml]
+----
+ <scheduled-thread-pool name="default-scheduled-thread-pool"
+                        max-threads="5"
+                        thread-factory="server-scheduled-thread-factory"/>
+----
+
+* Define a scheduled-thread-pool for the global client scheduled thread pool:
+
+[source,xml]
+----
+ <scheduled-thread-pool name="global-client-scheduled-thread-pool"
+                        max-threads="5"
+                        thread-factory="global-client-scheduled-thread-factory"/>
+----
 
 = Work decomposition
 
