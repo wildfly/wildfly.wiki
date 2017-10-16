@@ -97,6 +97,8 @@ It uses a plain ThreadPoolExecutor with parameters:
 * threadFactory (groupName = "ActiveMQ-IO-server-" + this.toString(), daemon = false)
 ----
 
+This thread pool is not configurable in any fashion through the `messaging-activemq` subsystem.
+
 == Artemis Global Client Thread Pool
 
 By default Artemis configures its client thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-core-client/src/main/java/org/apache/activemq/artemis/api/core/client/ActiveMQClient.java#L210[ActiveMQClient#getGlobalThreadPool].
@@ -145,6 +147,76 @@ Artemis requires that *both the regular and scheduled thread pools are injected*
 
 = WildFly requirements
 
+Thread pools are used globally by Artemis clients and can be configured on a server basis.
+This implies that the configuration of thread pools will be done inside the `messaging-activemq` subsystem with the related resources right under the `subsystem` resource (as siblings to the `server` resource).
+
+The `messaging-activemq` subsystem will define new resources and attributes representing the thread pools to inject in Artemis. Note that the `threads` module from WildFly core already defines such resources (including different types of thread pools implementation, thread factories, etc.). The `messaging-activemq` subsystem  will just registers these resource definition in its own resource registration tree.
+
+Before defining these resources, we will first define how they integrate in the existing messaging-activemq's `subystem` and `server` resource.
+
+== `subsystem` resource
+
+* A new management attribute named `global-client-thread-pool` is added to the `subsystem` resource.
+** Its type is STRING
+** It has _no default value_ and is optional.
+** It is valid if it corresponds to the name of a thread pool resource (defined below).
+** It is an alternative to the existing `global-client-thread-pool-max-size` attribute.
+** If it is set, the `global-client-scheduled-thread-pool` (defined below) must also be set and valid.
+** It does not allow expressions (as it references the name of another resource)
+
+* A new management attribute named `global-client-scheduled-thread-pool` is added to the `subsystem` resource.
+** Its type is STRING
+** It has _no default value_ and is optional.
+** It is valid if it corresponds to the name of a scheduled thread pool resource (defined below).
+** It is an alternative to the existing `global-client-scheduled-thread-pool-max-size` attribute.
+** If it is set, the `global-client-thread-pool` (defined above) must also be set and valid.
+** It does not allow expressions (as it references the name of another resource)
+
+* The existing management attribute `global-client-thread-pool-max-size` is updated
+** It is deprecated
+** It is flagged as an alternative to the new `global-client-thread-pool` attribute
+
+* The existing management attribute `global-client-scheduled-thread-pool-max-size` is updated
+** It is deprecated
+** It is flagged as an alternative to the new `global-client-scheduled-thread-pool` attribute
+
+____
+NOTE: These 2 new attributes of the `subsystem` corresponds to the name of children resources. It implies that a subsystem resource with these attributes set can only be added in a batch with the corresponding children resources also added. If that is considered forbidden, these 2 attributes will have to move to a new children resource (e.g. named `global-client`) that can be added after the thread pool resources.
+____
+
+When the `subsystem` resource is added, in its runtime step, we find the thread pool and scheduled thread pools based on the names of the attributes and inject them in Artemis by calling `ActiveMQClient.injectPools`.
+This step will occur before any Artemis client or server is started. 
+
+== `server` resource
+
+* A new management attribute named `thread-pool` is added to the `server` resource.
+** Its type is STRING
+** It has _no default value_ and is optional.
+** It is valid if it corresponds to the name of a thread pool resource (defined below).
+** It is an alternative to the existing `thread-pool-max-size` attribute.
+** It does not allow expressions (as it references the name of another resource)
+
+* A new management attribute named `scheduled-thread-pool` is added to the `server` resource.
+** Its type is STRING
+** It has _no default value_ and is optional.
+** It is valid if it corresponds to the name of a thread pool resource (defined below).
+** It is an alternative to the existing `scheduled-thread-pool-max-size` attribute.
+** It does not allow expressions (as it references the name of another resource)
+
+* A new management attribute named `journal-thread-pool` is added to the `server` resource.
+** Its type is STRING
+** It has _no default value_ and is optional.
+** It is valid if it corresponds to the name of a thread pool resource (defined below).
+** It is an alternative to the existing `scheduled-thread-pool-max-size` attribute.
+** It does not allow expressions (as it references the name of another resource)
+
+* The existing management attribute `thread-pool-max-size` is updated
+** It is deprecated
+** It is flagged as an alternative to the new `thread-pool` attribute
+
+* The existing management attribute `scheduled-thread-pool-max-size` is updated
+** It is deprecated
+** It is flagged as an alternative to the new `scheduled-thread-pool` attribute
 
 == Configuration Example
 
