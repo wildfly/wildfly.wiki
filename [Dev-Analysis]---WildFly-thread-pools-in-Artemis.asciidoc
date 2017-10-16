@@ -18,13 +18,16 @@ The goal of this task is to create and manage thread pools inside WildFly and in
 
 * Create and configure thread pools required by Artemis inside the `messaging-activemq` subsystem and inject them in Artemis components.
 * No performance regressions compared to the use of vanilla Artemis thread pools
+* Provide identical thread pool configurations compare to vanilla Artemis thread pools
 * Backwards compatibility with WildFly 11
 
 = Non-requirements
 
+TODO
+
 = Design details
 
-Artemis requires several thread pools:
+Artemis uses several thread pools:
 
 * server scheduled thread pool - used on the server side for scheduled tasks (e.g. message expiry)
 * server "regular" thread pool - used on the server side for any thread tasks (other than journal I/O)
@@ -39,26 +42,27 @@ For the first initial release of WildFly using injected thread pools, we propose
 
 == Artemis scheduled thread pool
 
-By default Artemis will configure its server thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ActiveMQServerImpl.java#L2182[ActiveMQServerImpl#initializeExecutorServices] 
+By default Artemis configures its server thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ActiveMQServerImpl.java#L2182[ActiveMQServerImpl#initializeExecutorServices] 
 
 It uses an https://github.com/apache/activemq-artemis/blob/master/artemis-commons/src/main/java/org/apache/activemq/artemis/utils/ActiveMQThreadPoolExecutor.java[ActiveMQThreadPoolExecutor] which is a specialized `ThreadPoolExecutor` that queues tasks if the maximum size is reached instead of rejecting them.
 Default parameters are:
 
 ----
 * coreSize = 0
-* maxSize = 30
-* keep = 60 seconds
-* thread factory (using the  "ActiveMQ-server-" + server.toString prefix)
+* maximumPoolSize = 30
+* keepAlive = 60 seconds
+* threadFactory (groupName = "ActiveMQ-server-" + server.toString, dameon = false)
 ----
 
-In WildFly's `messaging-activemq` subsystem, the `server` resource provides the `thread-pool-max-size` management attribute to configure the maximum size of this pool  (which defaults to `30` like Artemis default) .
+In WildFly's `messaging-activemq` subsystem, the `server` resource provides the `thread-pool-max-size` management attribute to configure the maximum size of this pool  (which defaults to `30` like Artemis default).
 There is a special case if thread-pool-max-size is configured to `-1` (meaning no upper limit). In that case, Artemis uses a regular `ThreadPoolExecutor` with:
 
 ----
 * coreSize = 0
-* maxSize = Integer.MAX_VALUE
-* keep = 60 seconds
-* blocking queue = SynchronousQueue
+* maximumPoolSize = Integer.MAX_VALUE
+* keepAlive = 60 seconds
+* workQueue = new SynchronousQueue<Runnable>()
+* threadFactory (groupName = "ActiveMQ-server-" + server.toString, daemon = false)
 ----
 ____
 NOTE It is not advised to configure unbounded queue thread pool in WildFly and we may prevent such a configuration altogether
@@ -66,14 +70,53 @@ ____
 
 == Artemis Server Scheduled Thread Pool
 
-TODO
+By default Artemis configures its server scheduled thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ActiveMQServerImpl.java#L2182[ActiveMQServerImpl#initializeExecutorServices] 
+
+It uses a plain `ScheduledThreadPoolExecutor` with the parameters:
+
+----
+* corePoolSize = 5
+* threadFactory (groupName = "ActiveMQ-scheduled-threads", daemon = false)
+----
+
+In WildFly's `messaging-activemq` subsystem, the `server` resource provides the `scheduled-thread-pool-max-size` management attribute to configure the maximum size of this pool  (which defaults to `5` like Artemis default) .
 
 == Artemis Server I/O Thread Pool
 
-TODO
+By default Artemis configures its server scheduled thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ActiveMQServerImpl.java#L2182[ActiveMQServerImpl#initializeExecutorServices].
+It uses a plain ThreadPoolExecutor with parameters:
+
+----
+* corePoolSize = 0
+* maximumPoolSize = Integer.MAX_VALUE
+* keepAlive = 60 seconds
+* threadFactory (groupName = "ActiveMQ-IO-server-" + this.toString(), daemon = false)
+----
 
 == Artemis Global Client Thread Pool
 
+By default Artemis configures its client thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-core-client/src/main/java/org/apache/activemq/artemis/api/core/client/ActiveMQClient.java#L210[ActiveMQClient#getGlobalThreadPool].
+
+Its configuration is similar to the server thread pool. By default, it uses a ActiveMQThreadPoolExecutor with the parameters:
+
+----
+* corePoolSize = 0
+* maximumPoolSize = 8 * Runtime.getRuntime().availableProcessors()
+* keepAlive = 60 seconds
+* threadFactory (groupName = "ActiveMQ-client-global-threads", daemon = true)
+----
+
+In WildFly's `messaging-activemq` subsystem, the `subsystem` resource provides the `global-client-thread-pool-max-size` management attribute to configure the maximum size of this pool. It has no default value so the default behaviour is to use the valued computed by Artemis that corresponds to `8 * Runtime.getRuntime().availableProcessors()`.
+There is a special case if `global-client-thread-pool-max-size` is configured to `-1` (meaning no upper limit). In that case, Artemis uses a regular `ThreadPoolExecutor` with:
+
+----
+* coreSize = 0
+* maximumPoolSize = Integer.MAX_VALUE
+* keepAlive = 60 seconds
+* workQueue = new SynchronousQueue<Runnable>()
+* threadFactory (groupName = "ActiveMQ-client-global-threads", daemon = true)
+----
+ 
 TODO
 
 == Artemis Global Client Scheduled Thread Pool
@@ -97,5 +140,3 @@ TODO
 TODO
 
 = QE
-
-
