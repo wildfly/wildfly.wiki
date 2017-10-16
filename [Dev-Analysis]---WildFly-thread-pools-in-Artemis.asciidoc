@@ -257,6 +257,22 @@ This resource can be used to create and configure a `java.util.concurrent.Schedu
 ** `keepalive-time`
 ** `thread-factory`
 
+== New 'thread-pool' resource
+
+This resource can be used to create and configure a `java.util.concurrent.ExecutorService`.
+
+* It is a child of the `subsystem` resource.
+* Its resource definition is provided by WildFly Core https://github.com/wildfly/wildfly-core/blob/master/threads/src/main/java/org/jboss/as/threads/BoundedQueueThreadPoolResourceDefinition.java[BoundedQueueThreadPoolResourceDefinition]
+* It can only create *blocking bounded* queue thread pool.
+* It defines 6 attributes:
+** core-threads
+** max-threads
+** queue-length
+** allow-core-timeout
+** keepalive-time
+** thread-factory
+
+NOTE: Artemis allows the use of *unbounded* thread pool by setting scheduled-thread-pool-max-size to -1. We advise agains provide a similar configuration (that is provided by the UnboundedQueueThreadPoolResourceDefinition class). 
 == Configuration Examples
 
 * Define a thread factory for the server thread pool:
@@ -316,6 +332,60 @@ This resource can be used to create and configure a `java.util.concurrent.Schedu
                         max-threads="5"
                         thread-factory="global-client-scheduled-thread-factory"/>
 ----
+
+* Define a thread-pool for the server thread pool:
+
+[source,xml]
+----
+<thread-pool name="default-thread-pool"
+             max-threads="30"
+             queue-length="???"
+             allow-core-timeout="???
+             thread-factory="server-thread-factory">
+   <keepalive-time time="60" unit="seconds" />
+</thread-pool>
+----
+
+WARNING: Artemis ActiveMQThreadPoolExecutor uses an unbounded LinkedBlockingQueue as its `workQueue`. What could be a sensible value for `queue-length`?
+
+* Define a thread-pool for the global client thread pool:
+
+[source,xml]
+----
+<thread-pool name="global-client-thread-pool"
+             max-threads="30"
+             queue-length="???"
+             allow-core-timeout="???
+             thread-factory="global-client-thread-factory">
+   <keepalive-time time="60" unit="seconds" />
+</thread-pool>
+----
+
+* Use new thread-pool and scheduled-thread-pool for ActiveMQ global client pools:
+
+[source,xml]
+----
+<subsystem xmlns="urn:jboss:domain:messaging-activemq:3.0">
+    <global-client
+            thread-pool="global-client-thread-pool"
+            scheduled-thread-pool="global-client-scheduled-thread-pool" />
+----
+
+NOTE: the `global-client` XML element corresponds to an existing attributeGroup. The management attributes are registered for the `subsystem` resource.
+
+* Use new thread-pool and scheduled-thread-pool for ActiveMQ `server=default` resource:
+
+[source,xml]
+----
+<server name="default"
+        thread-pool="default-thread-pool"
+        scheduled-thread-pool="default-scheduled-thread-pool">
+   <journal thread-pool="" />
+   ...
+</server>
+----
+
+
 
 = Work decomposition
 
