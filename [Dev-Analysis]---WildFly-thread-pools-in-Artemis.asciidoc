@@ -176,6 +176,10 @@ CAUTION: We need feedback from the Artemis team on this item.
 
 NOTE: We need feedback from Artemis team but it seems to be some dead code from previous version that has no impact on the actual code path.
 
+* https://github.com/apache/activemq-artemis/blob/master/artemis-core-client/src/main/java/org/apache/activemq/artemis/core/client/impl/ServerLocatorImpl.java#L222[ServerLocatorImpl.java#setThreadPools]
+** In WildFly, this corresponds to any lookup of a JMS ConnectionFactory or use of a Message-Driven Bean. By default, Artemis is configured to use the global client pools. This is configuration using the `connection-factory` and `pooled-connection-factory`'s `use-global-pools` (which is `true` by default).
+If it is set to `false`, Artemis will create separate thread pools for each JMS connection factory or resource adapter.
+
 = WildFly requirements
 
 Thread pools are used globally by Artemis clients and can be configured on a server basis.
@@ -425,4 +429,3 @@ The deprecation of existing management attributes related to Artemis thread pool
 The modification of the standalone full and full-ha profiles can be done in a later step but I'd advise to make it as soon as possible to catch any significant issue (including performance regression) as early as possible. If significant issues are found, it will be possible to revert the profiles configuration to use Artemis thread pools while fixing the use of WildFly-managed thread pools 
 
 = QE
-
