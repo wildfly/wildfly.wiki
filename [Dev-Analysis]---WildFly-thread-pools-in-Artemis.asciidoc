@@ -24,7 +24,9 @@ Thread pools managed by WildFly provides metrics that will help users fine tune 
 * Provide equivalent thread pool configurations compared to vanilla Artemis thread pools
 * Backwards compatibility with WildFly 11
 * Subsystem transformation
-* Deprecate use of management attributes that relates to the thread pools (but they must remain functional).
+* Deprecate use of management attributes that relates to the Artemis thread pools (but they must remain functional).
+
+NOTE: Deprecating the  management attributes that relates to the Artemis thread pools is not mandatory as they will continue to function fine. But moving forward, we should provide a single consistent way to configure and fine tune thread consumption in WildFly. In particular any guide or documentation related to thread configuration should be done using WildFly-managed thread pools and not Artemis thread pools.
 
 = Non-requirements
 
@@ -45,7 +47,7 @@ Artemis uses several thread pools:
 Note that it is common usage to have Artemis clients running inside WildFly (e.g. deployments using JMS, Message-driven Beans).
 
 By default, Artemis uses different types of thread pools for all these cases. We will list them as well as the configuration provided by WildFly's `messaging-activemq` subsystem to modify the default configuration.
-For the first initial release of WildFly using injected thread pools, we propose to inject thread pools configured by WildFly that are *identical* to Artemis defaults. Based on that, we may then provide further improvements or recommendations depending on the use cases.
+For the first initial release of WildFly using injected thread pools, we propose to inject thread pools configured by WildFly that are *equivalent* to Artemis defaults. Based on that, we may then provide further improvements or recommendations depending on the use cases.
 
 == Artemis server thread pool
 
