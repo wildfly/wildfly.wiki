@@ -7,7 +7,7 @@ However these pools are not integrated to WildFly managed resources and thus can
 
 The goal of this task is to create and manage thread pools inside WildFly and inject them in Artemis for any of this thread tasks (including server runtime and client runtime running inside the server).
 
-Thread pools managed by WildFly provides some metrics that will help users fine tune their usage and ensure their configuration matches the application use of messaging resources.
+Thread pools managed by WildFly provides metrics that will help users fine tune their usage and ensure their configuration matches the application use of messaging resources.
 
 = Issue metadata
 
@@ -52,6 +52,7 @@ For the first initial release of WildFly using injected thread pools, we propose
 By default Artemis configures its server thread pool at https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ActiveMQServerImpl.java#L2182[ActiveMQServerImpl#initializeExecutorServices] 
 
 It uses an https://github.com/apache/activemq-artemis/blob/master/artemis-commons/src/main/java/org/apache/activemq/artemis/utils/ActiveMQThreadPoolExecutor.java[ActiveMQThreadPoolExecutor] which is a specialized `ThreadPoolExecutor` that queues tasks if the maximum size is reached instead of rejecting them.
+
 Default parameters are:
 
 ----
@@ -71,9 +72,6 @@ There is a special case if thread-pool-max-size is configured to `-1` (meaning n
 * workQueue = new SynchronousQueue<Runnable>()
 * threadFactory (groupName = "ActiveMQ-server-" + server.toString, daemon = false)
 ----
-
-NOTE: It is not advised to configure unbounded queue thread pool in WildFly and we may prevent such a configuration altogether
-
 
 == Artemis Server Scheduled Thread Pool
 
@@ -159,6 +157,20 @@ ActiveMQClient#injectPools(ExecutorService, ScheduledExecutorService)
 ----
 
 WARNING: Artemis requires that *both the regular and scheduled thread pools are injected* (it is not possible to inject only one and not the other). This must be enforced by WildFly `messaging-activemq` subsystem model.
+
+== Uninjectable thread pools in Artemis
+
+There are still a few places where Artemis creates thread pools and do not allow to inject them from WildFly.
+
+* https://github.com/apache/activemq-artemis/blob/master/artemis-server/src/main/java/org/apache/activemq/artemis/core/remoting/impl/invm/InVMConnector.java#L109[InVMConnector#getInVMExecutor]
+** At first glance this ExecutorService should be replaced by the actual global client thread pool returned by `ActiveMQClient#getGlobalThreadPool()` (which is injectable). If the Artemis development team objects that each InVMConnector should have its own unique thread pool, they will have to provide a way to inject it.
+
+CAUTION: We need feedback from the Artemis team on this item.
+
+* https://github.com/apache/activemq-artemis/blob/master/artemis-journal/src/main/java/org/apache/activemq/artemis/core/journal/impl/JournalImpl.java#L2316[JournalImpl#start]
+** When the Journal is started, it creates a thread pool if the `providedIOThreadPool` parameter is `null`. This code should never be reached as the `providedIOThreadPool` corresponds to the ActiveMQServerImpl's `ioExecutorFactory` that is *always* set in `ActiveMQServerImpl#initializeExecutorServices`.
+
+NOTE: We need feedback from Artemis team but it seems to be some dead code from previous version that has no impact on the actual code path.
 
 = WildFly requirements
 
@@ -264,17 +276,12 @@ This resource can be used to create and configure a `java.util.concurrent.Schedu
 This resource can be used to create and configure a `java.util.concurrent.ExecutorService`.
 
 * It is a child of the `subsystem` resource.
-* Its resource definition is provided by WildFly Core https://github.com/wildfly/wildfly-core/blob/master/threads/src/main/java/org/jboss/as/threads/BoundedQueueThreadPoolResourceDefinition.java[BoundedQueueThreadPoolResourceDefinition]
+* Its resource definition is provided by WildFly Core https://github.com/wildfly/wildfly-core/blob/master/threads/src/main/java/org/jboss/as/threads/UnboundedQueueThreadPoolResourceDefinition.java[UnboundedQueueThreadPoolResourceDefinition]
 * It can only create *blocking bounded* queue thread pool.
-* It defines 6 attributes:
-** core-threads
+* It defines 3 attributes:
 ** max-threads
-** queue-length
-** allow-core-timeout
 ** keepalive-time
 ** thread-factory
-
-NOTE: Artemis allows the use of *unbounded* thread pool by setting scheduled-thread-pool-max-size to -1. We advise agains provide a similar configuration (that is provided by the UnboundedQueueThreadPoolResourceDefinition class). 
 
 == Configuration Examples
 
@@ -342,14 +349,10 @@ NOTE: Artemis allows the use of *unbounded* thread pool by setting scheduled-thr
 ----
 <thread-pool name="default-thread-pool"
              max-threads="30"
-             queue-length="???"
-             allow-core-timeout="???"
              thread-factory="server-thread-factory">
    <keepalive-time time="60" unit="seconds" />
 </thread-pool>
 ----
-
-WARNING: Artemis ActiveMQThreadPoolExecutor uses an unbounded LinkedBlockingQueue as its `workQueue`. What could be a sensible value for `queue-length`?
 
 * Define a thread-pool for the server I/O thread pool:
 
@@ -357,14 +360,12 @@ WARNING: Artemis ActiveMQThreadPoolExecutor uses an unbounded LinkedBlockingQueu
 ----
 <thread-pool name="default-journal-thread-pool"
              max-threads="Integer#MAX_VALUE"
-             queue-length="???"
-             allow-core-timeout="???"
              thread-factory="server-io-thread-factory">
    <keepalive-time time="60" unit="seconds" />
 </thread-pool>
 ----
 
-WARNING: Artemis uses an unbounded thread pool for its I/O operation. What would be the implication to bound it?
+WARNING: Artemis uses `Integer#MAX_VALUE` for the maximum number of threads for its I/O operation. What would be the implication to bound it?
 
 * Define a thread-pool for the global client thread pool:
 
