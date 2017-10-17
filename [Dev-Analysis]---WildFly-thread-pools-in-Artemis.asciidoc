@@ -64,6 +64,8 @@ Default parameters are:
 * threadFactory (groupName = "ActiveMQ-server-" + server.toString(), dameon = false)
 ----
 
+WARNING: We need feedback from Artemis dev team to understand if the use of their ActiveMQThreadPoolExecutor (and its specialized `LinkedBlockingQueue`) is essential to the behaviour of Artemis or if we can circumvent it in WildFly by using a properly configured `LinkedBlockingQueue`. It might be also possible to update WildFly-managed thread pools to offer similar specialization.
+
 In WildFly's `messaging-activemq` subsystem, the `server` resource provides the `thread-pool-max-size` management attribute to configure the maximum size of this pool  (which defaults to `30` like Artemis default).
 There is a special case if thread-pool-max-size is configured to `-1` (meaning no upper limit). In that case, Artemis uses a regular `ThreadPoolExecutor` with:
 
@@ -186,7 +188,7 @@ Before defining these resources, we will first define how they integrate in the 
 == Existing `subsystem` resource
 
 * A new management attribute named `global-client-thread-pool` is added to the `subsystem` resource.
-** Its type is STRING
+** Its type is `STRING`
 ** It has _no default value_ and is optional.
 ** It is valid if it corresponds to the name of a thread pool resource (defined below).
 ** It is an alternative to the existing `global-client-thread-pool-max-size` attribute.
@@ -194,7 +196,7 @@ Before defining these resources, we will first define how they integrate in the 
 ** It does not allow expressions (as it references the name of another resource)
 
 * A new management attribute named `global-client-scheduled-thread-pool` is added to the `subsystem` resource.
-** Its type is STRING
+** Its type is `STRING`
 ** It has _no default value_ and is optional.
 ** It is valid if it corresponds to the name of a scheduled thread pool resource (defined below).
 ** It is an alternative to the existing `global-client-scheduled-thread-pool-max-size` attribute.
@@ -217,21 +219,21 @@ This step will occur before any Artemis client or server is started.
 == Existing `server` resource
 
 * A new management attribute named `thread-pool` is added to the `server` resource.
-** Its type is STRING
+** Its type is `STRING`
 ** It has _no default value_ and is optional.
 ** It is valid if it corresponds to the name of a thread pool resource (defined below).
 ** It is an alternative to the existing `thread-pool-max-size` attribute.
 ** It does not allow expressions (as it references the name of another resource)
 
 * A new management attribute named `scheduled-thread-pool` is added to the `server` resource.
-** Its type is STRING
+** Its type is `STRING`
 ** It has _no default value_ and is optional.
 ** It is valid if it corresponds to the name of a thread pool resource (defined below).
 ** It is an alternative to the existing `scheduled-thread-pool-max-size` attribute.
 ** It does not allow expressions (as it references the name of another resource)
 
 * A new management attribute named `journal-thread-pool` is added to the `server` resource.
-** Its type is STRING
+** Its type is `STRING`
 ** It has _no default value_ and is optional.
 ** It is valid if it corresponds to the name of a thread pool resource (defined below).
 ** It is an alternative to the existing `scheduled-thread-pool-max-size` attribute.
@@ -408,9 +410,19 @@ NOTE: the `global-client` XML element corresponds to an existing attributeGroup.
 
 NOTE: the `journal` XML element corresponds to an existing attributeGroup. The XML attributes on it corresponds to management attributes on the `subsystem` resource.
 
-
 = Work decomposition
 
-TODO
+== Artemis Work
+
+* Depending on the feedback of Artemis dev team as asked in this document, there may be no work required in Artemis. Otherwise, the modifications would have to be done in Artemis upstream and a release made available for consumption in WildFly
+
+== WildFly Work
+
+Most of the implementation will have to be done in a single step to add new resources (and their runtime steps) to inject the thread pools in Artemis.
+
+The deprecation of existing management attributes related to Artemis thread pools can be done in a separate steps
+
+The modification of the standalone full and full-ha profiles can be done in a later step but I'd advise to make it as soon as possible to catch any significant issue (including performance regression) as early as possible. If significant issues are found, it will be possible to revert the profiles configuration to use Artemis thread pools while fixing the use of WildFly-managed thread pools 
 
 = QE
+
