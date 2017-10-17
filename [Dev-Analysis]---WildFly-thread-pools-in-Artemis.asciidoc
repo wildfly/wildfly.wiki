@@ -14,7 +14,7 @@ Thread pools managed by WildFly provides metrics that will help users fine tune 
 * WFLY issue: https://issues.jboss.org/browse/WFLY-5838
 * Related issues: N/A
 * Dev Contacts: Jeff Mesnil
-* Affected projects or components: messaging-activemq subsystem, Artemis
+* Affected projects or components: https://github.com/wildfly/wildfly/tree/master/messaging-activemq[messaging-activemq subsystem], https://github.com/apache/activemq-artemis[Apache ActiveMQ Artemis]
 
 = Requirements
 
