@@ -429,3 +429,7 @@ The deprecation of existing management attributes related to Artemis thread pool
 The modification of the standalone full and full-ha profiles can be done in a later step but I'd advise to make it as soon as possible to catch any significant issue (including performance regression) as early as possible. If significant issues are found, it will be possible to revert the profiles configuration to use Artemis thread pools while fixing the use of WildFly-managed thread pools 
 
 = QE
+
+* Test that there is no functional regression using WildFly-managed thread pools by running the full test suite
+* Test that there is no performance regression using perf benchmark
+* Test that there is no load regression (e.g. thread pools consumption increasing significantly due to incorrect configuration)
