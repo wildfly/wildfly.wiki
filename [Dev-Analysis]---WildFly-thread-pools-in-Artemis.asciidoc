@@ -7,6 +7,8 @@ However these pools are not integrated to WildFly managed resources and thus can
 
 The goal of this task is to create and manage thread pools inside WildFly and inject them in Artemis for any of this thread tasks (including server runtime and client runtime running inside the server).
 
+Thread pools managed by WildFly provides some metrics that will help users fine tune their usage and ensure their configuration matches the application use of messaging resources.
+
 = Issue metadata
 
 * WFLY issue: https://issues.jboss.org/browse/WFLY-5838
